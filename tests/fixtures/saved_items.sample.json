@@ -1,0 +1,38 @@
+[
+  {
+    "id": "7400000000000000001",
+    "url": "https://www.tiktok.com/@sample_alice/video/7400000000000000001",
+    "author": "sample_alice",
+    "caption": "Introducing SampleGPT — a tiny local model runner with a clean cli and an http api for tool calling #localai #llm",
+    "hashtags": [],
+    "saved_at": "2026-11-01 09:00:00",
+    "kind": "liked"
+  },
+  {
+    "id": "7400000000000000002",
+    "url": "https://www.tiktok.com/@sample_bob/video/7400000000000000002",
+    "author": "sample_bob",
+    "caption": "Great clip on lightning network channel management with lnd — routing, fees and a nice dashboard for node operators #bitcoin #lightning",
+    "hashtags": [],
+    "saved_at": "2026-11-02 10:00:00",
+    "kind": "liked"
+  },
+  {
+    "id": "7400000000000000003",
+    "url": "https://www.tiktok.com/@sample_carol/video/7400000000000000003",
+    "author": "sample_carol",
+    "caption": "Just a pleasant view of a mountain. No tools here.",
+    "hashtags": [],
+    "saved_at": "2026-11-03 11:00:00",
+    "kind": "liked"
+  },
+  {
+    "id": "7400000000000000004",
+    "url": "https://www.tiktok.com/@sample_dan/video/7400000000000000004",
+    "author": "sample_dan",
+    "caption": "Interesting scraper library for privacy research — crawling, parsing, scheduler included, works offline",
+    "hashtags": [],
+    "saved_at": "2026-11-04 12:00:00",
+    "kind": "liked"
+  }
+]

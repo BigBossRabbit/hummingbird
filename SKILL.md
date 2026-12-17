@@ -32,8 +32,7 @@ TikTok, a browser profile or a cookie store.
 1. **Import** — `hummingbird_import` loads the saved items (file or inline).
 2. **Map** — each item becomes a skill identity (name, description, topics).
 3. **Categorize** — weighted keyword matching into the fixed domain set
-   (15 domains: the 12 shared with ReapX plus Food & Cooking, Home & DIY,
-   Creative & Design).
+   (15 domains: AI & ML, Bitcoin & Lightning Network, Privacy & Security, Finance & Trading, Development Tools, Social Media, Health & Wellness, Travel & Exploration, Voice & Audio, Video & Streaming, Education & Learning, Gaming & Entertainment, Food & Cooking, Home & DIY, Creative & Design).
 4. **Assess** — two tracks: worth integrating into your own makeup, and
    business-opportunity value.
 5. **Generate** — Jinja2 renders `SKILL.md` files; registration is opt-in
@@ -119,8 +118,3 @@ python3 scripts/generate_skills.py ./data/categorized_items.json ./generated_ski
   parses.
 - The ledger keys on the numeric video id, so re-exporting is safe.
 
-## Lineage
-
-Derived from [reapx](https://github.com/BigBossRabbit/reapx) (same owner) —
-different transport (TikTok export adapters: FavoriteVideoList / LikeList,
-TXT lines), a TikTok mapper, and three extra content domains.

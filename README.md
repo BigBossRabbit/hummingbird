@@ -7,16 +7,9 @@ Turns your **TikTok liked and favourited videos** into reusable,
 ready-to-load Hermes skills — locally, with no TikTok developer app, no
 access token and no paid API.
 
-**Derived from [reapx](https://github.com/BigBossRabbit/reapx)** (same
-owner). Hummingbird keeps ReapX's map → categorize → assess → generate
-pipeline and its compliance posture (data-in, zero credentials), and replaces
-the transport and the input layer: a TikTok **saved-items schema** fed by
-TikTok's **"Download your data" JSON export** (`user_data_tiktok.json` —
-`FavoriteVideoList` and `LikeList` entries), a `saved_items.json` array, the
-TXT export lines, or inline items collected by the agent's own browser tool —
-plus a TikTok mapper and three content domains added to the taxonomy (Food &
-Cooking, Home & DIY, Creative & Design). The X-specific bookmark fetcher is
-not in this lineage.
+**Hummingbird** is a standalone plugin: it takes saved-item **data** (TikTok's `user_data_tiktok.json` export, a `saved_items.json` array, the TXT export lines, or inline items collected by the agent's own browser tool),
+maps each item into a skill identity, categorizes it into 15 domains, runs a
+two-track assessment, and generates ready-to-load skills.
 
 ```
 liked / favourited videos in → map → categorize → two-track assess →

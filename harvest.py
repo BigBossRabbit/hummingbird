@@ -106,6 +106,9 @@ def harvest_running() -> bool:
 # ── the input error model (A.3.1) ────────────────────────────────────────────
 
 
+# the default input filename for a run with no path/items
+DEFAULT_FILENAMES = ("saved_items.json", "user_data_tiktok.json")
+
 class HarvestError(RuntimeError):
     """A mapped pipeline failure (kind + detail, never a traceback)."""
 
@@ -236,7 +239,16 @@ class _Pipeline:
         # (the default input lives inside it; a path outside it is refused)
         import_dir = str(runtime.setting("import_dir", "") or "")
         if not path and items is None and import_dir:
-            path = str(Path(import_dir).expanduser() / "saved_items.json")
+            # saved_items.json when present, else this source's well-known
+            # default filename (a scheduled run keeps working)
+            root = Path(import_dir).expanduser()
+            path = None
+            for _name in DEFAULT_FILENAMES:
+                if (root / _name).is_file():
+                    path = str(root / _name)
+                    break
+            if path is None:
+                path = str(root / "saved_items.json")
         try:
             saved_items = export_import.load(
                 path=path, items=items, import_dir=import_dir,

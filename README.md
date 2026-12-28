@@ -51,7 +51,7 @@ also carry links or ids; those are never imported.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `import_dir` | `""` | **Owner-selected directory for all file imports.** A `path` passed to hummingbird_import must resolve inside it with symlinks followed (plus Hermes' file-read protections); a call with neither `path` nor `items` reads `saved_items.json` from it. Empty = file imports refused; inline `items` still work. |
+| `import_dir` | `""` | **Owner-selected directory for all file imports.** A `path` passed to hummingbird_import must resolve inside it with symlinks followed (plus Hermes' file-read protections); a call with neither `path` nor `items` reads `saved_items.json` when present, else the source's default filename (`Liked videos.csv` / `watch-history.json`; `saved_posts.json`; `user_data_tiktok.json`). Requires Hermes >= 1.1.0 (file-read protection). Empty = file imports refused; inline `items` still work. |
 | `enrich` | `llm` | `llm` = map/categorize/assess run through the host LLM (`ctx.llm` — your active provider and model, **host-owned credentials, zero keys in this plugin**) with the deterministic rules engine as the bit-for-bit fallback; `rules` = zero LLM calls. |
 | `llm_max_items` | `50` | Per-run cap on items sent for LLM enrichment (a token-spend guard). `0` disables. |
 | `generate_limit` | `5` | Max skills per category per run. `0` = assess-only. A call may lower it, never raise it. |

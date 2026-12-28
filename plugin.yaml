@@ -1,6 +1,6 @@
 # plugin.yaml — Hummingbird (manifest v2)
 name: hummingbird
-version: 1.0.5
+version: 1.0.6
 manifest_version: 2
 api_version: 1
 license: MIT
@@ -34,7 +34,7 @@ provides_hooks: []             # v1 registers no hooks
 # R14: honest SemVer floor — the oldest hermes-agent this was validated
 # against (plugin_llm ctx.llm incl. register_auxiliary_task, manifest v2,
 # config_schema settings forms, register_skill namespacing).
-requires_hermes: ">=0.22.6"
+requires_hermes: ">=1.1.0"   # ctx.policy.check_read (file-read protection) is 1.1.0+
 
 # R11: Hummingbird needs NO credentials at all. No requires_env. The plugin
 # reads no browser profile, no keychain, no .env, no TikTok account. The LLM

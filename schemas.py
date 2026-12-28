@@ -41,8 +41,10 @@ IMPORT = {
                                      "a saved_items.json array ([{id, url, "
                                      "author, caption, hashtags, saved_at, "
                                      "kind}]), or a text file of video links. "
-                                     "Required unless items is given; falls "
-                                     "back to the import_dir setting."},
+                                     "Must resolve inside the owner-selected "
+                                     "import_dir setting (symlinks followed); "
+                                     "required unless items is given, and the "
+                                     "default file is import_dir/saved_items.json."},
             "items": {"type": "array", "items": {"type": "object"},
                       "description": "Inline saved-items array (same schema) — "
                                      "what the agent collected itself. Use "

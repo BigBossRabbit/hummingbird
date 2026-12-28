@@ -61,7 +61,8 @@ Accepted files when you pass `path`:
 
 - **TikTok data export** — `user_data_tiktok.json` from "Download your data"
   (JSON): `FavoriteVideoList` and `LikeList` entries (`{"Date", "Link"}`)
-  wherever they sit in the export tree.
+  in the saved and liked video sections. Unrelated lists in the same export
+  (comments, searches, browsing history, ...) are never parsed.
 - **saved_items.json** — the normalized array above.
 - **TXT export** — the export's date + link lines, or one TikTok URL per line.
 
@@ -92,7 +93,9 @@ python3 scripts/generate_skills.py ./data/categorized_items.json ./generated_ski
 - **No network calls of its own** — no HTTP client in the plugin, no
   telemetry. Optional LLM enrichment goes through the Hermes host (`ctx.llm`)
   with host-owned credentials; `enrich: rules` disables it.
-- **Reads only the file you point it at** (or `import_dir/saved_items.json`).
+- **Reads only a file inside the owner-selected `import_dir`** (a path
+  outside it, symlinks followed, is refused; Hermes' file-read protections
+  apply; inline `items` need no folder).
 - **No stored credentials.**
 - **Nothing is uploaded** (except the optional LLM enrichment).
 - All runtime data lives under `plugin-data/hummingbird/`; nothing personal is
@@ -113,8 +116,8 @@ python3 scripts/generate_skills.py ./data/categorized_items.json ./generated_ski
 
 - The export carries **only the link and date** — no captions. Feed inline
   items (captions) when you want rich topics.
-- The export layout has shifted over the years — the loader walks the whole
-  JSON tree for `FavoriteVideoList` / `LikeList`, so a moved list still
-  parses.
+- The export layout has shifted over the years — the loader walks the JSON
+  tree for the `FavoriteVideoList` / `LikeList` section keys only, so a
+  moved section still parses and unrelated lists are never read as items.
 - The ledger keys on the numeric video id, so re-exporting is safe.
 

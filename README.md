@@ -42,11 +42,16 @@ when the link has one) from the link. Captions are **not** in the export —
 feed inline items with captions (collected via the agent's browser tool) when
 you want rich topics.
 
+Only the **saved and liked video sections** of the export (`FavoriteVideoList`
+/ `LikeList` and their documented spellings) are parsed. The same export
+holds unrelated lists — comments, searches, browsing history — whose entries
+also carry links or ids; those are never imported.
+
 ### The settings (Desktop → Plugins → hummingbird)
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `import_dir` | `""` | Directory `hummingbird_import` reads `saved_items.json` from when a call passes neither `path` nor `items`. Empty = no default. |
+| `import_dir` | `""` | **Owner-selected directory for all file imports.** A `path` passed to hummingbird_import must resolve inside it with symlinks followed (plus Hermes' file-read protections); a call with neither `path` nor `items` reads `saved_items.json` from it. Empty = file imports refused; inline `items` still work. |
 | `enrich` | `llm` | `llm` = map/categorize/assess run through the host LLM (`ctx.llm` — your active provider and model, **host-owned credentials, zero keys in this plugin**) with the deterministic rules engine as the bit-for-bit fallback; `rules` = zero LLM calls. |
 | `llm_max_items` | `50` | Per-run cap on items sent for LLM enrichment (a token-spend guard). `0` disables. |
 | `generate_limit` | `5` | Max skills per category per run. `0` = assess-only. A call may lower it, never raise it. |
@@ -119,9 +124,15 @@ never a hang.
 >
 >   The seen-ledger, the review rows, the registry and the skill files are
 >   untouched — no generation, no registration, no ledger update.
-> - **Reads outside the plugin's own data:** one file you point
->   `hummingbird_import` at (or `<import_dir>/saved_items.json` when the call
->   passes no path/items), plus its own `plugin-data/hummingbird/` store.
+> - **Reads outside the plugin's own data:** one file **inside the
+>   owner-selected `import_dir`** — a `path` you pass must resolve inside
+>   that directory (relative paths resolve inside it; symlinks are followed
+>   and the resolved location is checked), and a call with no path/items
+>   reads `<import_dir>/saved_items.json`. Hermes' own file-read
+>   protections (`ctx.policy.check_read`: credential stores, `.env`, ...)
+>   apply on top; a refusal is a clean `import_invalid` error before any
+>   byte is read. With `import_dir` empty, file imports are refused and
+>   inline `items` need no folder. Plus its own `plugin-data/hummingbird/` store.
 >   **No browser profile, no cookies/keychain, no `auth.json`, no `.env`,
 >   no TikTok credentials.**
 > - **Shell commands / processes:** none. No subprocess, no browser launch.

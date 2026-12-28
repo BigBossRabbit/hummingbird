@@ -1,6 +1,6 @@
 # plugin.yaml — Hummingbird (manifest v2)
 name: hummingbird
-version: 1.0.2
+version: 1.0.3
 manifest_version: 2
 api_version: 1
 license: MIT
@@ -54,9 +54,11 @@ config_schema:
     default: ""
     label: Import directory
     description: >-
-      Default directory hummingbird_import reads saved_items.json from when no
-      path/items is passed (the file a scheduled run uses). Empty = no
-      default; then a call must supply path or items.
+      Owner-selected directory for ALL file imports: a path passed to
+      hummingbird_import must resolve inside it (symlinks followed, Hermes
+      file-read protections applied on top), and a call with no path/items
+      reads saved_items.json from it (the file a scheduled run uses).
+      Empty = file imports are refused; inline items still work.
   enrich:
     type: str
     choices: [llm, rules]

@@ -96,6 +96,18 @@ class FakeResult:
         self.content_type = content_type
 
 
+class FakePolicy:
+    """ctx.policy stand-in: records check_read calls, answers *blocked*."""
+
+    def __init__(self, blocked=None):
+        self.blocked = blocked
+        self.seen = []
+
+    def check_read(self, path):
+        self.seen.append(path)
+        return self.blocked
+
+
 class RecordingCtx:
     """The mock PluginContext: get_config (settings) + llm (the mock) +
     register_skill recording (handler-time registration, the probe's
@@ -298,6 +310,67 @@ class HarvestDriverTests(unittest.TestCase):
         self.assertFalse((data / "ledger.json").exists())
         self.assertIn("map stage sent", result["note"])
 
+    def test_file_import_outside_import_dir_is_refused(self):
+        """The owner-selected directory is the boundary for a tool call's
+        path too (the harness path, through the setting only)."""
+        from hummingbird_under_test import harvest as h
+        inbox = Path(self.tmp.name) / "inbox"
+        inbox.mkdir()
+        outside = Path(self.tmp.name) / "outside.json"
+        outside.write_text(json.dumps(self.fixture), encoding="utf-8")
+        self.plugin.runtime.set_ctx(RecordingCtx(
+            settings={"enrich": "rules", "import_dir": str(inbox)}))
+        result = h.run({"path": str(outside)})
+        self.assertFalse(result.get("ok"), result)
+        self.assertEqual(result["error"], "import_invalid")
+        self.assertIn("outside the owner-selected import_dir",
+                      result.get("detail", ""))
+
+    def test_inline_items_work_without_an_import_dir(self):
+        from hummingbird_under_test import harvest as h
+        self.plugin.runtime.set_ctx(RecordingCtx(settings={"enrich": "rules"}))
+        result = h.run({"items": self.fixture})
+        self.assertTrue(result.get("ok"), result)
+        self.assertEqual(result["fetched_total"], 4)
+
+    def test_hermes_read_policy_blocks_the_import(self):
+        """ctx.policy.check_read is consulted (Hermes' file-read
+        protection) and its refusal is a clean import_invalid."""
+        from hummingbird_under_test import harvest as h
+        folder = Path(self.tmp.name) / "inbox2"
+        folder.mkdir()
+        (folder / "saved_items.json").write_text(
+            json.dumps(self.fixture), encoding="utf-8")
+        policy = FakePolicy("Blocked: credential store")
+        ctx = RecordingCtx(settings={"enrich": "rules",
+                                     "import_dir": str(folder)})
+        ctx.policy = policy
+        self.plugin.runtime.set_ctx(ctx)
+        result = h.run({})
+        self.assertFalse(result.get("ok"), result)
+        self.assertEqual(result["error"], "import_invalid")
+        self.assertIn("Hermes file-read protection", result.get("detail", ""))
+        self.assertEqual(len(policy.seen), 1)
+
+    def test_read_policy_failure_fails_closed(self):
+        from hummingbird_under_test import harvest as h
+        folder = Path(self.tmp.name) / "inbox3"
+        folder.mkdir()
+        (folder / "saved_items.json").write_text(
+            json.dumps(self.fixture), encoding="utf-8")
+        class Raising:
+            def check_read(self, path):
+                raise RuntimeError("policy unavailable")
+        ctx = RecordingCtx(settings={"enrich": "rules",
+                                     "import_dir": str(folder)})
+        ctx.policy = Raising()
+        self.plugin.runtime.set_ctx(ctx)
+        result = h.run({})
+        self.assertFalse(result.get("ok"), result)
+        self.assertEqual(result["error"], "import_invalid")
+        self.assertIn("read policy check failed",
+                      result.get("detail", ""))
+
     def test_missing_input_is_a_clean_error(self):
         """No path, no items, no import_dir = import_invalid (a clean
         JSON error, never a prompt, R12)."""
@@ -309,8 +382,11 @@ class HarvestDriverTests(unittest.TestCase):
 
     def test_a_missing_import_file_is_import_not_found(self):
         from hummingbird_under_test import harvest as h
-        self.plugin.runtime.set_ctx(RecordingCtx(settings={}))
-        result = h.run({"path": str(Path(self.tmp.name) / "nope.json")})
+        folder = Path(self.tmp.name) / "inbox-missing"
+        folder.mkdir()
+        self.plugin.runtime.set_ctx(RecordingCtx(
+            settings={"enrich": "rules", "import_dir": str(folder)}))
+        result = h.run({"path": str(folder / "nope.json")})
         self.assertFalse(result.get("ok"), result)
         self.assertEqual(result["error"], "import_not_found")
 
@@ -332,10 +408,12 @@ class HarvestDriverTests(unittest.TestCase):
 
     def test_import_accepts_a_path(self):
         from hummingbird_under_test import harvest as h
-        path = Path(self.tmp.name) / "saved_items.json"
+        folder = Path(self.tmp.name) / "inbox-ok"
+        folder.mkdir()
+        path = folder / "saved_items.json"
         path.write_text(json.dumps(self.fixture), encoding="utf-8")
         self.plugin.runtime.set_ctx(RecordingCtx(
-            settings={"enrich": "rules"}))
+            settings={"enrich": "rules", "import_dir": str(folder)}))
         result = h.run({"path": str(path)})
         self.assertTrue(result.get("ok"), result)
         self.assertEqual(result["fetched_total"], 4)

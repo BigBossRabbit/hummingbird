@@ -12,7 +12,7 @@ Hermes skills, incrementally, from saved-item DATA only.
 
 | Tool | Use it for |
 |---|---|
-| `hummingbird_import` | Run the pipeline: `items` (inline array) or `path` (TikTok `user_data_tiktok.json` export, `saved_items.json`, or a text file of video links). No args = read `import_dir/saved_items.json`. |
+| `hummingbird_import` | Run the pipeline: `items` (inline array) or `path` inside `import_dir` (TikTok `user_data_tiktok.json` export, `saved_items.json`, or a text file of video links). No args = read `import_dir/saved_items.json`. |
 | `hummingbird_status` | Read-only state: last run, ledger counts, generated + registered skills, pending review items. |
 | `hummingbird_review` | Read-only, item by item: caption head, category, two-track assessment, the generated skill. Read before registering. |
 
@@ -47,4 +47,5 @@ generated before it from the plugin registry.
 ```
 
 TikTok's "Download your data" JSON (`user_data_tiktok.json`) works as `path`
-directly — `FavoriteVideoList` / `LikeList` entries anywhere in the tree parse.
+directly — `FavoriteVideoList` / `LikeList` entries in the saved and liked
+sections parse; unrelated lists in the export are never parsed.

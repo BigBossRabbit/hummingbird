@@ -206,17 +206,36 @@ class _Pipeline:
         self.assess_data: dict = {}
 
     # ── ① input load (A.5.3) ────────────────────────────────────────────
+    @staticmethod
+    def _check_read(path: str):
+        """Hermes' file-read protection: ``ctx.policy.check_read`` when the
+        host exposes the policy facade (credential stores, .env, ...). A
+        raised check fails CLOSED (a guard that cannot answer must not pass);
+        ``None`` = no facade (older host, unit stub) — the directory boundary
+        in the input layer still holds."""
+        ctx = runtime.get_ctx()
+        policy = getattr(ctx, "policy", None) if ctx is not None else None
+        check = getattr(policy, "check_read", None)
+        if check is None:
+            return None
+        try:
+            return check(path)
+        except Exception as exc:  # no answer is not a pass
+            return f"read policy check failed: {type(exc).__name__}"
+
     def load_input(self):
         from . import export_import
         path = self.args.get("path")
         items = self.args.get("items")
-        if not path and items is None:
-            import_dir = str(runtime.setting("import_dir", "") or "")
-            if import_dir:
-                path = str(Path(import_dir).expanduser()
-                           / "saved_items.json")
+        # the owner-selected directory: the boundary for EVERY file import
+        # (the default input lives inside it; a path outside it is refused)
+        import_dir = str(runtime.setting("import_dir", "") or "")
+        if not path and items is None and import_dir:
+            path = str(Path(import_dir).expanduser() / "saved_items.json")
         try:
-            saved_items = export_import.load(path=path, items=items)
+            saved_items = export_import.load(
+                path=path, items=items, import_dir=import_dir,
+                check_read=self._check_read)
         except export_import.ImportValidationError as exc:
             kind = ("import_not_found" if "not found" in str(exc)
                     else "import_invalid")

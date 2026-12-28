@@ -6,12 +6,15 @@ profile. Items arrive one of two ways:
   * ``items`` — an inline array the AGENT collected through the host's own
     browser tool (the host owns that consent and its own session), in the
     normalized ``saved_items`` schema;
-  * ``path`` — a file the user points at. Three shapes are understood:
+  * ``path`` — a file INSIDE the owner-selected ``import_dir``
+    directory (the plugin setting; a path outside it —
+    symlinks resolved — is refused by load_file) Three shapes are understood:
       - a normalized ``saved_items.json`` array (the documented schema);
       - TikTok's **"Download your data"** JSON export
         (``user_data_tiktok.json``): the ``FavoriteVideoList`` and
-        ``LikeList`` lists (``{"Date": "...", "Link": "..."}`` entries,
-        wherever they sit in the export tree);
+        ``LikeList`` lists (``{"Date": "...", "Link": "..."}`` entries)
+        in the saved and liked video sections only — unrelated lists in the
+        same export (comments, searches, history, ...) are never parsed;
       - a plain text file: the TXT export lines (date + link) or one TikTok
         URL per line.
 
@@ -168,7 +171,16 @@ def _entry_from_export(idx: int, entry: dict, kind: str) -> dict:
 
 
 def _walk_export(node, out: list, depth: int = 0) -> None:
-    """Walk the export tree collecting FavoriteVideoList / LikeList entries."""
+    """Walk the export tree collecting ONLY the saved and liked video
+    sections (FavoriteVideoList / LikeList and their documented spellings).
+
+    A full TikTok export carries many unrelated lists (comments, search and
+    login history, shared links, ...) whose entries also hold links or ids.
+    Only a known section key collects: an unknown list is walked for a
+    nested known section at most, never parsed for items. A canonical
+    ``saved_items`` wrapper (every entry an object with an ``id``) is the
+    one non-export shape walked, so ``{"saved_items": [...]}`` still loads.
+    """
     if depth > 10:
         return
     if isinstance(node, dict):
@@ -182,38 +194,32 @@ def _walk_export(node, out: list, depth: int = 0) -> None:
             if kind and isinstance(value, dict):
                 _walk_export(value, out, depth + 1)
                 continue
+            if (_key_norm(key) == "saveditems"
+                    and isinstance(value, list)
+                    and all(isinstance(e, dict) and "id" in e for e in value)):
+                for entry in value:
+                    out.append(normalize_item(len(out), entry))
+                continue
             if isinstance(value, (dict, list)):
                 _walk_export(value, out, depth + 1)
     elif isinstance(node, list):
+        # an unknown list is only walked for a nested known section; its own
+        # entries are never collected
         for entry in node:
-            if isinstance(entry, dict) and ("Link" in entry or "link" in entry):
-                _walk_export({"LikeList": [entry]}, out, depth + 1)
-            elif isinstance(entry, (dict, list)):
-                # canonical saved_items arrays inside a wrapper
-                if isinstance(entry, dict) and "id" in entry:
-                    out.append(normalize_item(len(out), entry))
-                else:
-                    _walk_export(entry, out, depth + 1)
+            if isinstance(entry, (dict, list)):
+                _walk_export(entry, out, depth + 1)
 
 
 def _parse_json(data) -> list:
     if isinstance(data, list):
         if data and all(isinstance(e, dict) and "id" in e for e in data):
             return [normalize_item(idx, e) for idx, e in enumerate(data)]
-        out: list = []
-        for entry in data:
-            if isinstance(entry, dict) and ("Link" in entry or "link" in entry):
-                out.append(_entry_from_export(len(out), entry, "liked"))
-            elif isinstance(entry, dict) and "id" in entry:
-                out.append(normalize_item(len(out), entry))
-            else:
-                _walk_export(entry, out)
-        if not out:
-            raise ImportValidationError(
-                "no FavoriteVideoList or LikeList entries found in the JSON")
-        return out
+        raise ImportValidationError(
+            "expected a normalized saved_items array (every entry an object "
+            "with an id) or a TikTok export object with saved / liked video "
+            "sections")
     if isinstance(data, dict):
-        out = []
+        out: list = []
         _walk_export(data, out)
         if not out:
             raise ImportValidationError(
@@ -249,11 +255,62 @@ def _parse_text(text: str) -> list:
     return items
 
 
-def load_file(path) -> list:
+def resolve_import_path(path, import_dir, check_read=None) -> Path:
+    """Admit ONE file import (the path guard).
+
+    The owner-selected directory — the ``import_dir`` plugin setting, which
+    only the user edits in the plugin settings (a tool call can never set
+    it) — is the boundary. The path must resolve INSIDE it: a relative path
+    is taken inside the directory, every symlink is followed
+    (``resolve(strict=True)``) and the resolved location is compared against
+    the resolved directory, so ``..`` and a symlink pointing out both fail.
+    With no directory configured, file imports are refused outright (inline
+    ``items`` need no folder).
+
+    ``check_read`` is the host's own read guard (Hermes' file-read
+    protection via ``ctx.policy.check_read``: credential stores, ``.env``
+    files, ...). Any non-empty answer refuses the read. ``None`` = the host
+    exposes no policy facade (older Hermes / unit stubs).
+    """
+    raw_dir = str(import_dir or "").strip()
+    if not raw_dir:
+        raise ImportValidationError(
+            "file imports need the owner-selected import_dir setting: set "
+            "it in the plugin settings (Plugins -> this plugin -> "
+            "import_dir), then pass a path inside it — or pass inline items")
+    root = Path(raw_dir).expanduser()
+    try:
+        root_real = root.resolve(strict=True)
+    except OSError as exc:
+        raise ImportValidationError(
+            f"import_dir is not readable: {root} ({exc})") from exc
+    if not root_real.is_dir():
+        raise ImportValidationError(
+            f"import_dir is not a directory: {root_real}")
+    candidate = Path(str(path)).expanduser()
+    if not candidate.is_absolute():
+        candidate = root_real / candidate
+    try:
+        real = candidate.resolve(strict=True)
+    except OSError as exc:
+        raise ImportValidationError(
+            f"import file not found: {candidate} ({exc})") from exc
+    if real == root_real or not real.is_relative_to(root_real):
+        raise ImportValidationError(
+            f"import file is outside the owner-selected import_dir "
+            f"({root_real}): {path}")
+    if check_read is not None:
+        blocked = check_read(str(real))
+        if blocked:
+            raise ImportValidationError(
+                f"import file refused by Hermes file-read protection: "
+                f"{blocked}")
+    return real
+
+
+def load_file(path, import_dir=None, check_read=None) -> list:
     """Load + validate any supported TikTok saved-items file."""
-    file_path = Path(path).expanduser()
-    if not file_path.is_file():
-        raise ImportValidationError(f"import file not found: {file_path}")
+    file_path = resolve_import_path(path, import_dir, check_read)
     try:
         text = file_path.read_text(encoding="utf-8-sig")
     except UnicodeDecodeError as exc:
@@ -271,10 +328,14 @@ def load_file(path) -> list:
         return _parse_text(text)
 
 
-def load(path=None, items=None) -> list:
-    """Exactly one of path/items (path wins); a validated saved-items list."""
+def load(path=None, items=None, import_dir=None, check_read=None) -> list:
+    """Exactly one of path/items (path wins); a validated saved-items list.
+
+    File imports are limited to the owner-selected ``import_dir`` (see
+    :func:`resolve_import_path`); inline ``items`` need no folder.
+    """
     if path:
-        return load_file(path)
+        return load_file(path, import_dir=import_dir, check_read=check_read)
     if items is not None:
         if not isinstance(items, list):
             raise ImportValidationError(
